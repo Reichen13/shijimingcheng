@@ -295,6 +295,46 @@ def smart_read_excel(file):
 # ==============================================================================
 # V27.0 核心逻辑: 增强型动态宽表解析器
 # ==============================================================================
+# --- 新增工具函数：生成标准模板 ---
+def create_template_excel():
+    """
+    在内存中生成一个包含示例数据的标准 Excel 模板
+    """
+    # 创建示例数据字典
+    data = [
+        {
+            "房号": "1-101", "客户名": "张三", "收费面积": 100.00,
+            # 第一组费用 (示例：物业费)
+            "物业费_名称": "物业费", 
+            "物业费_欠费": 0, "物业费_欠费期间": "", 
+            "物业费_预缴": 2400, "物业费_预缴期间": "2024全年",
+            # 第二组费用 (示例：水费)
+            "水费_名称": "水费", 
+            "水费_欠费": 45.6, "水费_欠费期间": "2023-12", 
+            "水费_预缴": 0, "水费_预缴期间": ""
+        },
+        {
+            "房号": "1-102", "客户名": "李四", "收费面积": 89.50,
+            # 第一组费用
+            "物业费_名称": "物业费", 
+            "物业费_欠费": 1500, "物业费_欠费期间": "2023/01-2023/06", 
+            "物业费_预缴": 0, "物业费_预缴期间": "",
+            # 第二组费用
+            "水费_名称": "水费", 
+            "水费_欠费": 0, "水费_欠费期间": "", 
+            "水费_预缴": 100, "水费_预缴期间": "预存水费"
+        }
+    ]
+    
+    df_template = pd.DataFrame(data)
+    
+    # 使用 BytesIO 在内存中写入 Excel
+    output = io.BytesIO()
+    # 需要依赖 openpyxl 引擎
+    with pd.ExcelWriter(output, engine='openpyxl') as writer:
+        df_template.to_excel(writer, index=False, sheet_name='导入模板')
+        
+    return output.getvalue()
 
 def process_historical_batch(df_raw, user):
     """
@@ -459,6 +499,45 @@ def main():
         t1, t2 = st.tabs(["🏗️ 历史数据批量导入 (期初)", "📜 银行流水对账 (预留)"])
         
         with t1:
+                # ... (上接 main 函数中的 menu 判断) ...
+    if menu == "📥 数据导入":
+        st.title("📥 数据导入中心")
+        
+        t1, t2 = st.tabs(["🏗️ 历史数据批量导入 (期初)", "📜 银行流水对账 (预留)"])
+        
+        with t1:
+            st.markdown("### 📊 历史欠费与预存一键导入")
+            
+            # === 新增代码开始: 模板下载区域 ===
+            with st.expander("📝 第一步：获取标准模板 (推荐)", expanded=True):
+                st.info("如果您是第一次使用，请下载标准模板。模板中包含`物业费`和`水费`两组示例，您可以根据需要修改列名（例如将`水费`改为`车位费`），只要保留`_名称`、`_欠费`等后缀即可。")
+                
+                # 实时生成模板文件
+                template_byte = create_template_excel()
+                
+                c_dl, c_ph = st.columns([1, 2])
+                with c_dl:
+                    st.download_button(
+                        label="📥 点击下载 Excel 标准模板",
+                        data=template_byte,
+                        file_name="世纪名城_历史数据导入模板.xlsx",
+                        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        use_container_width=True
+                    )
+            # === 新增代码结束 ===
+
+            st.markdown("---")
+            st.markdown("### 📤 第二步：上传数据文件")
+            st.caption("""
+            **列名规则提示:**
+            * 核心列: `房号`, `客户名`, `收费面积` (必填)
+            * 动态费用列: `XX_名称`, `XX_欠费`, `XX_预缴`... (系统会自动识别 XX 为费用类型)
+            """)
+            
+            up_his = st.file_uploader("选择整理好的 Excel 文件", key="his_up")
+            
+            if up_his and st.button("🚀 开始清洗并导入"):
+                # ... (后续原有的导入逻辑保持不变) ...
             st.markdown("### 📊 历史欠费与预存一键导入")
             st.info("""
             **功能说明：** 系统将自动识别 Excel 中所有包含 `_名称` 的列并成组解析。
@@ -812,3 +891,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
